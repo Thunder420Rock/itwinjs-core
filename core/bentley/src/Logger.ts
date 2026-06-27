@@ -169,7 +169,10 @@ export class Logger {
     this.onLogLevelChanged.raiseEvent();
   }
 
-  /** Interpret a string as the name of a LogLevel */
+  /** Interpret a string as the name of a LogLevel.
+   * The comparison is case-insensitive, so "info", "INFO", and "Info" all return [[LogLevel.Info]].
+   * @throws if the string does not match any known log level.
+   */
   public static parseLogLevel(str: string): LogLevel {
     switch (str.toUpperCase()) {
       case "EXCEPTION": return LogLevel.Error;
@@ -179,25 +182,36 @@ export class Logger {
       case "INFO": return LogLevel.Info;
       case "TRACE": return LogLevel.Trace;
       case "DEBUG": return LogLevel.Trace;
+      case "NONE": return LogLevel.None;
     }
-    return LogLevel.None;
+    throw new BentleyError(IModelStatus.BadArg, `Invalid LogLevel: ${str}`);
   }
 
   /** Set the log level for multiple categories at once. Also see [[validateProps]] */
   public static configureLevels(cfg: LoggerLevelsConfig) {
     Logger.validateProps(cfg);
-    if (cfg.defaultLevel !== undefined) {
+    if (cfg.defaultLevel !== undefined)
       this.setLevelDefault(Logger.parseLogLevel(cfg.defaultLevel));
-    }
     if (cfg.categoryLevels !== undefined) {
-      for (const cl of cfg.categoryLevels) {
+      for (const cl of cfg.categoryLevels)
         this.setLevel(cl.category, Logger.parseLogLevel(cl.logLevel));
-      }
     }
   }
 
-  private static isLogLevel(v: string) {
-    return LogLevel.hasOwnProperty(v);
+  private static isLogLevel(v: string): boolean {
+    switch (v.toUpperCase()) {
+      case "EXCEPTION":
+      case "FATAL":
+      case "ERROR":
+      case "WARNING":
+      case "INFO":
+      case "TRACE":
+      case "DEBUG":
+      case "NONE":
+        return true;
+      default:
+        return false;
+    }
   }
 
   /** Check that the specified object is a valid LoggerLevelsConfig. This is useful when reading a config from a .json file. */
